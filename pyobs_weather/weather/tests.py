@@ -41,3 +41,29 @@ class McDonaldVt100Test(TestCase):
         self.assertAlmostEqual(values["winddir"], 282.0)
         self.assertAlmostEqual(values["particles"], 3000 * 3.2808**3)
         self.assertEqual(values["rain"], 0.0)
+
+
+class ReadSensorValueWindowTest(TestCase):
+    def test_window_comes_from_station_max_age(self):
+        from pyobs_weather.weather import influx
+
+        queries = []
+
+        class Result:
+            def to_values(self, columns):
+                return []
+
+        class Client:
+            def query_api(self):
+                return self
+
+            def query(self, org, query):
+                queries.append(query)
+                return Result()
+
+        sensor = SimpleNamespace(
+            station=SimpleNamespace(code="mcd", max_age=420), type=SimpleNamespace(code="temp")
+        )
+        with patch.object(influx, "get_client", return_value=Client()):
+            self.assertIsNone(influx.read_sensor_value(sensor))
+        self.assertIn("range(start: -420s)", queries[0])

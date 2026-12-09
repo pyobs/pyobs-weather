@@ -40,6 +40,10 @@ class Station(models.Model):
     weight = models.FloatField("Weight for station in global average", default=1)
     history = models.BooleanField("Whether to keep more than one point", default=True)
     active = models.BooleanField("Whether station is currently active", default=True)
+    max_age = models.IntegerField(
+        "Maximum age in seconds of a reading to still count as current (set above the station's update cycle)",
+        default=300,
+    )
     color = models.CharField("Plot color", max_length=20, default="rgba(0, 0, 0, 0.1)")
 
     def __str__(self):

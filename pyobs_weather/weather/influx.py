@@ -37,7 +37,7 @@ def read_sensor_value(sensor):
     client = get_client()
     query = f"""
         from(bucket:"{INFLUXDB_BUCKET}")
-            |> range(start: -5m)\
+            |> range(start: -{sensor.station.max_age}s)\
             |> filter(fn:(r) => r._measurement == "{sensor.station.code}")
             |> filter(fn:(r) => r._field == "{sensor.type.code}")
             |> last()
