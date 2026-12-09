@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 from django.conf import settings
@@ -6,7 +7,7 @@ from django.contrib.auth.models import User
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from pyobs_weather.weather.models import Sensor, SensorType, Station
+from pyobs_weather.weather.models import EvaluationStatus, Sensor, SensorType, Station
 
 
 class _TestStationHandler:
@@ -267,3 +268,52 @@ class NotFoundTests(TestCase):
 
     def test_current_without_average_station(self):
         self.assertEqual(self.client.get(reverse("current")).status_code, 404)
+
+
+class CurrentStaleTests(TestCase):
+    """/api/current/ must not keep saying "good" when nobody evaluates the sensors anymore."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.average = Station.objects.create(
+            code="average", name="Average", class_name="pyobs_weather.api.tests._TestStationHandler"
+        )
+        cls.station = Station.objects.create(
+            code="teststation", name="Test Station", class_name="pyobs_weather.api.tests._TestStationHandler"
+        )
+        Sensor.objects.filter(station=cls.station, type__code="temp").update(good=True)
+
+    def _current(self):
+        with patch("pyobs_weather.api.views.read_sensor_value", return_value=None):
+            return json.loads(self.client.get(reverse("current")).content)
+
+    def test_never_evaluated_is_stale_and_bad(self):
+        data = self._current()
+
+        self.assertTrue(data["stale"])
+        self.assertFalse(data["good"])
+        self.assertIsNone(data["evaluated_at"])
+
+    def test_recent_evaluation_is_taken_as_it_is(self):
+        EvaluationStatus.mark(datetime.now(timezone.utc) - timedelta(seconds=10))
+
+        data = self._current()
+
+        self.assertFalse(data["stale"])
+        self.assertTrue(data["good"])
+        self.assertIsNotNone(data["evaluated_at"])
+
+    def test_old_evaluation_is_stale_and_bad_even_though_the_sensors_say_good(self):
+        EvaluationStatus.mark(datetime.now(timezone.utc) - timedelta(seconds=120))
+
+        data = self._current()
+
+        self.assertTrue(data["stale"])
+        self.assertFalse(data["good"])
+        self.assertTrue(data["sensors"]["temp"]["good"])
+
+    @override_settings(WEATHER_EVALUATION_MAX_AGE=300)
+    def test_the_limit_is_configurable(self):
+        EvaluationStatus.mark(datetime.now(timezone.utc) - timedelta(seconds=120))
+
+        self.assertFalse(self._current()["stale"])

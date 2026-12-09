@@ -12,7 +12,7 @@ import numpy as np
 
 from pyobs_weather.settings import INFLUXDB_MEASUREMENT_AVERAGE
 from pyobs_weather.version import VERSION
-from pyobs_weather.weather.models import Station, Sensor, SensorType, GoodWeather
+from pyobs_weather.weather.models import EvaluationStatus, Station, Sensor, SensorType, GoodWeather
 from pyobs_weather.weather.tasks import create_evaluator
 from pyobs_weather.weather.influx import read_sensor_values, read_sensor_value
 
@@ -176,8 +176,17 @@ def current(request):
         if sensor["good"] is not None:
             good = good and sensor["good"]
 
+    # the sensors' "good" is only as fresh as the last evaluation (a Celery task): if nobody evaluates
+    # anymore, the old verdict must not stand, so report bad
+    evaluated_at = EvaluationStatus.last()
+    stale = evaluated_at is None or (
+        datetime.now(timezone.utc) - evaluated_at > timedelta(seconds=settings.WEATHER_EVALUATION_MAX_AGE)
+    )
+    if stale:
+        good = False
+
     # return all
-    return JsonResponse({"time": time, "good": good, "sensors": sensors})
+    return JsonResponse({"time": time, "good": good, "stale": stale, "evaluated_at": evaluated_at, "sensors": sensors})
 
 
 def history_types(request):

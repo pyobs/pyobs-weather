@@ -32,6 +32,8 @@ Current weather
     {
         "time": "2020-02-13T10:44:29.302Z",
         "good": false,
+        "stale": false,
+        "evaluated_at": "2020-02-13T10:44:30.120Z",
         "sensors": {
             "humid": {"good": true, "value": 15.75},
             "skytemp": {"good": false, "value": -19.43},
@@ -41,6 +43,15 @@ Current weather
 
 A sensor's ``good`` is ``null`` if it has no evaluator attached (see :doc:`architecture`); the
 top-level ``good`` is the AND of every non-null sensor.
+
+The sensors' ``good`` comes from a Celery task that runs every 10 seconds. ``evaluated_at`` is when
+it last finished. If that was longer ago than ``WEATHER_EVALUATION_MAX_AGE`` (default 60 seconds,
+see :doc:`configuration`), or never, nobody is evaluating anymore (Celery or the database are down):
+the response then has ``"stale": true`` and the top-level ``good`` is ``false`` whatever the sensors
+last said. The sensors' own ``good`` values are left as they were. ``time`` is the time of the
+newest reading of the average station, so it does not say how fresh the verdict is.
+
+Note that an evaluator does not notice missing data on its own, see :doc:`evaluators/index`.
 
 Stations
 ********

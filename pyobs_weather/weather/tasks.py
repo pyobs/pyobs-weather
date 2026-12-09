@@ -6,7 +6,7 @@ from typing import Any
 
 
 from pyobs_weather.celery import app
-from pyobs_weather.weather.models import GoodWeather
+from pyobs_weather.weather.models import EvaluationStatus, GoodWeather
 from pyobs_weather.weather.utils import get_class
 
 log = logging.getLogger(__name__)
@@ -59,16 +59,33 @@ def evaluate():
             # init good
             is_good = True
 
-            # evaluate all evaluators
+            # evaluate all evaluators; one that fails (InfluxDB down, bad kwargs, ...) must not stop the
+            # others, and a sensor that can't be evaluated is not good
             was_evaluated = False
+            failed = False
             for evaluator in sensor.evaluators.all():
-                # get evaluator
-                eva = create_evaluator(evaluator)
+                try:
+                    # get evaluator
+                    eva = create_evaluator(evaluator)
 
-                # and evaluate
-                res = eva(sensor)
+                    # and evaluate
+                    res = eva(sensor)
+                except Exception:
+                    log.exception("Could not evaluate %s at %s with %s.", sensor.type.code, station.code, evaluator.name)
+                    failed = True
+                    continue
                 is_good = is_good and res
                 was_evaluated = True
+
+            # failed? then bad, right away, without any delay
+            if failed:
+                if sensor.good is not False:
+                    sensor.since = datetime.now(timezone.utc)
+                sensor.good = False
+                sensor.good_since = None
+                sensor.save()
+                all_good = False
+                continue
 
             # has not been evaluated?
             if not was_evaluated:
@@ -115,3 +132,6 @@ def evaluate():
     if current_good is None or current_good.good != all_good:
         # status has changed, store it
         GoodWeather.objects.create(good=all_good)
+
+    # done, tell the API that someone is evaluating
+    EvaluationStatus.mark(datetime.now(timezone.utc))

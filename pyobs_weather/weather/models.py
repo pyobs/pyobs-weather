@@ -143,6 +143,23 @@ class Value(models.Model):
         ]
 
 
+class EvaluationStatus(models.Model):
+    """When the sensors were last evaluated (a single row), so the API can tell that nobody is evaluating anymore."""
+
+    id = models.AutoField(primary_key=True)
+    time = models.DateTimeField("Date and time the last evaluation finished")
+
+    @classmethod
+    def mark(cls, time):
+        """Store that an evaluation finished at the given time."""
+        cls.objects.update_or_create(id=1, defaults={"time": time})
+
+    @classmethod
+    def last(cls):
+        """Time of the last finished evaluation, or None if there never was one."""
+        return cls.objects.values_list("time", flat=True).first()
+
+
 class GoodWeather(models.Model):
     """Times of changes from good to bad weather and vice versa."""
 

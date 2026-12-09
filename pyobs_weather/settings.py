@@ -169,6 +169,12 @@ WEATHER_PLOTS = os.environ.get(
 ).split(",")
 
 
+# Seconds the last finished evaluation of the sensors may be old before /api/current/ reports the
+# weather as bad (and stale), because nobody is evaluating anymore (Celery down, database trouble, ...).
+# evaluate() runs every 10 seconds.
+WEATHER_EVALUATION_MAX_AGE = int(os.environ.get("WEATHER_EVALUATION_MAX_AGE", "60"))
+
+
 # Observer
 
 OBSERVER_NAME = os.environ.get("OBSERVER_NAME", "MONET/N @ McDonald Observatory")

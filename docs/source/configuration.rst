@@ -25,6 +25,10 @@ Django
 ``STATIC_ROOT`` (default: ``/static/``)
     Directory for collected static files.
 
+``WEATHER_EVALUATION_MAX_AGE`` (default: ``60``)
+    Seconds the last finished evaluation of the sensors may be old before ``/api/current/`` reports
+    the weather as bad and ``stale`` (see :doc:`api`). The evaluation runs every 10 seconds.
+
 
 CORS
 ****
