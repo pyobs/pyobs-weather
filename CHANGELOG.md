@@ -13,7 +13,7 @@ Entries for releases before this file existed were generated from commit subject
 
 - `/api/current/` now reports `stale: true` and `good: false` when the sensors were not evaluated for longer than `WEATHER_EVALUATION_MAX_AGE` (default 60 s), and returns `evaluated_at`. Needs a migration (`EvaluationStatus`). Before, the last verdict stayed `good` forever when Celery or the database went down
 - An evaluator that raises no longer stops `evaluate()`: the error is logged, the sensor is bad at once (no delay), the other sensors are still evaluated
-- Docs: missing data counts as good except with a `Valid` evaluator, and evaluators on the average station only colour the plots
+- Docs: missing data counts as good except with a `Valid` evaluator, and evaluators on the station with the code `average` only colour the plots (an average station with another code is evaluated like any other)
 - Answer 404 instead of 500 for a station, sensor or sensor type that doesn't exist, for `/api/current/` without an average station, and for inactive stations in `/api/stations/...`
 - Time out HTTP requests of the stations after 10 s so a station that hangs no longer blocks a Celery worker
 - Renaming a station now replaces its periodic task instead of leaving the old one running next to the new one
