@@ -4,7 +4,7 @@ import datetime
 import pytz
 import requests
 
-from .station import WeatherStation
+from .station import WeatherStation, HTTP_TIMEOUT
 
 log = logging.getLogger(__name__)
 
@@ -68,7 +68,7 @@ class McDonaldVt100(WeatherStation):
         log.info('Updating McDonald Locke station %s...' % self._station.code)
 
         # do request
-        r = requests.get('http://prometheus.as.utexas.edu/cgi-bin/weather_vt100')
+        r = requests.get('http://prometheus.as.utexas.edu/cgi-bin/weather_vt100', timeout=HTTP_TIMEOUT)
 
         # check code
         if r.status_code != 200:

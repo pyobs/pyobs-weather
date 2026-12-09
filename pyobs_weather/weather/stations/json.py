@@ -4,7 +4,7 @@ import requests
 import dateutil.parser
 
 from pyobs_weather.weather.models import Sensor, SensorType
-from .station import WeatherStation
+from .station import WeatherStation, HTTP_TIMEOUT
 
 log = logging.getLogger(__name__)
 
@@ -60,7 +60,9 @@ class JSON(WeatherStation):
         for field, typ in self.fields.items():
             if 'name' in typ and 'unit' in typ:
                 # get or create sensor type
-                sensor_type, _ = SensorType.objects.get_or_create(code=typ['code'], name=typ['name'], unit=typ['unit'])
+                sensor_type, _ = SensorType.objects.get_or_create(
+                    code=typ['code'], defaults={'name': typ['name'], 'unit': typ['unit']}
+                )
             else:
                 sensor_type = self._add_sensor(typ['code'])
 
@@ -74,7 +76,7 @@ class JSON(WeatherStation):
         log.info('Updating Database station %s...' % self._station.code)
 
         # read data
-        res = requests.get(self.url)
+        res = requests.get(self.url, timeout=HTTP_TIMEOUT)
         if res.status_code != 200:
             log.warning('Could not fetch JSON.')
             return

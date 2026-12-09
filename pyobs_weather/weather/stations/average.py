@@ -1,7 +1,6 @@
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import numpy as np
-import pytz
 
 from .station import WeatherStation
 from ..influx import write_sensor_value, read_sensor_value
@@ -16,8 +15,11 @@ class Average(WeatherStation):
 
     This station gets configured by the *initweather* script and is running in an interval every 10 seconds.
 
-    All sensors of this station that are vital for operation should have
-    :ref:`Valid <pyobs_weather.weather.evaluators.Valid>` evaluators attached to them.
+    If the code of this station is ``average``, its sensors are not evaluated for good/bad weather, so evaluators
+    attached to them only define the coloured areas in the plots. Put
+    :ref:`Valid <pyobs_weather.weather.evaluators.Valid>` evaluators on the sensors of the stations that deliver
+    the data instead, so that missing data counts as bad. With any other code the station is evaluated like every
+    other station.
     """
 
     def create_sensors(self):
@@ -38,7 +40,7 @@ class Average(WeatherStation):
         log.info("Updating average...")
 
         # get now
-        now = datetime.utcnow().astimezone(pytz.UTC)
+        now = datetime.now(timezone.utc)
 
         # loop all sensor types
         for sensor_type in SensorType.objects.all():

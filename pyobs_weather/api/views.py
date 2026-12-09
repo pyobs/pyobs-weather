@@ -12,7 +12,7 @@ import numpy as np
 
 from pyobs_weather.settings import INFLUXDB_MEASUREMENT_AVERAGE
 from pyobs_weather.version import VERSION
-from pyobs_weather.weather.models import Station, Sensor, SensorType, GoodWeather
+from pyobs_weather.weather.models import EvaluationStatus, Station, Sensor, SensorType, GoodWeather
 from pyobs_weather.weather.tasks import create_evaluator
 from pyobs_weather.weather.influx import read_sensor_values, read_sensor_value
 
@@ -84,8 +84,9 @@ def stations_list(request):
 
 def station_detail(request, station_code):
     # get station
-    station = Station.objects.get(code=station_code)
-    if station is None:
+    try:
+        station = Station.objects.get(code=station_code, active=True)
+    except Station.DoesNotExist:
         return HttpResponseNotFound("Station not found.")
 
     # get list of sensors
@@ -110,11 +111,13 @@ def station_detail(request, station_code):
 
 def sensor_detail(request, station_code, sensor_code):
     # get station and sensor
-    station = Station.objects.get(code=station_code)
-    if station is None:
+    try:
+        station = Station.objects.get(code=station_code, active=True)
+    except Station.DoesNotExist:
         return HttpResponseNotFound("Station not found.")
-    sensor = Sensor.objects.get(type__code=sensor_code, station=station)
-    if sensor is None:
+    try:
+        sensor = Sensor.objects.select_related("type").get(type__code=sensor_code, station=station)
+    except Sensor.DoesNotExist:
         return HttpResponseNotFound("Sensor not found.")
 
     # get latest value
@@ -136,14 +139,15 @@ def sensor_detail(request, station_code, sensor_code):
 
 def current(request):
     # get average station
-    station = Station.objects.get(code=INFLUXDB_MEASUREMENT_AVERAGE)
-    if station is None:
+    try:
+        station = Station.objects.get(code=INFLUXDB_MEASUREMENT_AVERAGE)
+    except Station.DoesNotExist:
         return HttpResponseNotFound("Could not access current weather.")
 
     # loop all sensors
     sensors = {}
     time = None
-    for sensor in Sensor.objects.filter(active=True, station__active=True):
+    for sensor in Sensor.objects.filter(active=True, station__active=True).select_related("type", "station"):
         # create, if necessary
         if sensor.type.code not in sensors:
             sensors[sensor.type.code] = {"good": None, "value": None}
@@ -172,8 +176,17 @@ def current(request):
         if sensor["good"] is not None:
             good = good and sensor["good"]
 
+    # the sensors' "good" is only as fresh as the last evaluation (a Celery task): if nobody evaluates
+    # anymore, the old verdict must not stand, so report bad
+    evaluated_at = EvaluationStatus.last()
+    stale = evaluated_at is None or (
+        datetime.now(timezone.utc) - evaluated_at > timedelta(seconds=settings.WEATHER_EVALUATION_MAX_AGE)
+    )
+    if stale:
+        good = False
+
     # return all
-    return JsonResponse({"time": time, "good": good, "sensors": sensors})
+    return JsonResponse({"time": time, "good": good, "stale": stale, "evaluated_at": evaluated_at, "sensors": sensors})
 
 
 def history_types(request):
@@ -185,8 +198,9 @@ def history_types(request):
 
 def history(request, sensor_type):
     # get sensor_type
-    st = SensorType.objects.get(code=sensor_type)
-    if st is None:
+    try:
+        st = SensorType.objects.get(code=sensor_type)
+    except SensorType.DoesNotExist:
         return HttpResponseNotFound("Could not find sensor type.")
 
     # start and end
@@ -198,13 +212,15 @@ def history(request, sensor_type):
         start = dateutil.parser.parse(start)
         end = dateutil.parser.parse(end)
     else:
-        end = datetime.utcnow()
+        end = datetime.now(timezone.utc)
         start = end - timedelta(days=1)
 
     # loop all sensors of that type
     stations = []
     areas = []
-    for sensor in Sensor.objects.filter(type=st, active=True, station__history=True, station__active=True):
+    for sensor in Sensor.objects.filter(
+        type=st, active=True, station__history=True, station__active=True
+    ).select_related("station", "type"):
         # get data
         values = read_sensor_values(sensor=sensor, start=start, end=end, agg_type="mean")
         values_min = read_sensor_values(sensor=sensor, start=start, end=end, agg_type="min")
@@ -333,7 +349,7 @@ def history_export(request, station_code):
 
 def sensors(request):
     # get all sensors
-    data = Sensor.objects.filter(station__active=True, active=True)
+    data = Sensor.objects.filter(station__active=True, active=True).select_related("station", "type")
 
     # add station and type
     data = data.annotate(station_code=F("station__code"), station_name=F("station__name"))
@@ -397,7 +413,7 @@ def good_weather(request):
     # get changes in status from last 24 hours
     changes = [
         {"time": g.time, "good": g.good}
-        for g in GoodWeather.objects.filter(time__gt=datetime.utcnow() - timedelta(days=1)).all()
+        for g in GoodWeather.objects.filter(time__gt=datetime.now(timezone.utc) - timedelta(days=1)).all()
     ]
 
     # if None, return last one

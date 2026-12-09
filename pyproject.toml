@@ -1,6 +1,6 @@
 [project]
 name = "pyobs-weather"
-version = "2.2.7"
+version = "2.3.0"
 description = "robotic telescope software"
 authors = [{name = "Tim-Oliver Husser", email = "thusser@uni-goettingen.de"}]
 license = "MIT"
@@ -20,6 +20,9 @@ dependencies = [
     "influxdb-client>=1.45.0,<2",
     "pyobs-auth>=2.1.0,<3",
     "whitenoise>=6.8",
+    "pytz",
+    "python-dateutil>=2.8",
+    "django-cors-headers>=4.4,<5",
 ]
 
 [project.urls]
@@ -28,9 +31,13 @@ Documentation = "https://docs.pyobs.org"
 Repository = "https://github.com/pyobs/pyobs-weather"
 Issues = "https://github.com/pyobs/pyobs-weather/issues"
 
+[project.optional-dependencies]
+# only for the MySQL station (stations/mysql.py); needs the MySQL client libraries on the system
+mysql = ["mysqlclient>=2.2"]
+
 [dependency-groups]
 dev = [
-    "black>=21.12b0,<22",
+    "black>=24",
     "Sphinx",
     "sphinx-rtd-theme",
 ]

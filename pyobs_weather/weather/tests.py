@@ -1,18 +1,14 @@
-import sys
-from types import ModuleType, SimpleNamespace
+from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
-# stations/__init__.py imports mcdtelnet, which needs telnetlib (removed in Python 3.13)
-try:
-    import telnetlib  # noqa: F401
-except ModuleNotFoundError:
-    stub = ModuleType("telnetlib")
-    stub.Telnet = None
-    sys.modules["telnetlib"] = stub
+from django.test import TestCase as DjangoTestCase
+from django_celery_beat.models import IntervalSchedule, PeriodicTask
 
+from pyobs_weather.weather.models import Evaluator, EvaluationStatus, GoodWeather, Sensor, SensorType, Station
 from pyobs_weather.weather.stations import McDonaldVt100
 from pyobs_weather.weather.stations.station import WeatherStation
+from pyobs_weather.weather.tasks import evaluate
 
 VT100_PAGE = (
     "\x1b[H\x1b[2J\x1b[40m\x1b[32m                   Wed Dec  9 10:52:28 CST 2026\n"
@@ -67,3 +63,120 @@ class ReadSensorValueWindowTest(TestCase):
         with patch.object(influx, "get_client", return_value=Client()):
             self.assertIsNone(influx.read_sensor_value(sensor))
         self.assertIn("range(start: -420s)", queries[0])
+
+
+class StationHttpTimeoutTest(TestCase):
+    def test_json_station_does_not_wait_forever(self):
+        from pyobs_weather.weather.stations import JSON
+        from pyobs_weather.weather.stations.station import HTTP_TIMEOUT
+
+        station = JSON(url="http://example.invalid/w.json", fields={}, station=SimpleNamespace(code="x"))
+        with patch("pyobs_weather.weather.stations.json.requests.get") as get:
+            get.return_value = SimpleNamespace(status_code=500)
+            station.update()
+
+        self.assertEqual(get.call_args.kwargs["timeout"], HTTP_TIMEOUT)
+
+
+class StationsPackageTest(TestCase):
+    def test_package_imports_without_telnetlib(self):
+        # telnetlib is gone in Python 3.13, mcdtelnet must only need it once a station uses it
+        import importlib
+        import sys
+
+        with patch.dict(sys.modules, {"telnetlib": None}):
+            sys.modules.pop("pyobs_weather.weather.stations.mcdtelnet", None)
+            module = importlib.import_module("pyobs_weather.weather.stations.mcdtelnet")
+            self.assertTrue(hasattr(module, "McDonaldTelnet"))
+
+
+class StationScheduleTest(DjangoTestCase):
+    def setUp(self):
+        self.interval = IntervalSchedule.objects.create(every=10, period=IntervalSchedule.SECONDS)
+
+    def _names(self):
+        return sorted(PeriodicTask.objects.filter(task__endswith="update_stations").values_list("name", flat=True))
+
+    def test_renaming_a_station_replaces_its_periodic_task(self):
+        station = Station.objects.create(
+            code="a", name="Old", class_name="pyobs_weather.weather.tests._NoSensors", interval=self.interval
+        )
+        self.assertEqual(self._names(), ["Old"])
+
+        station.name = "New"
+        station.save()
+
+        self.assertEqual(self._names(), ["New"])
+
+    def test_saving_again_keeps_exactly_one_periodic_task(self):
+        station = Station.objects.create(
+            code="a", name="Same", class_name="pyobs_weather.weather.tests._NoSensors", interval=self.interval
+        )
+        station.save()
+
+        self.assertEqual(self._names(), ["Same"])
+
+
+class _NoSensors:
+    def __init__(self, station, **kwargs):
+        pass
+
+    def create_sensors(self):
+        pass
+
+
+class _Good:
+    def __call__(self, sensor):
+        return True
+
+
+class _Raises:
+    def __call__(self, sensor):
+        raise RuntimeError("InfluxDB is down")
+
+
+class EvaluateTest(DjangoTestCase):
+    def setUp(self):
+        self.station = Station.objects.create(code="s", name="S", class_name="pyobs_weather.weather.tests._NoSensors")
+        self.good_eva = Evaluator.objects.create(name="good", class_name="pyobs_weather.weather.tests._Good")
+        self.bad_eva = Evaluator.objects.create(name="raises", class_name="pyobs_weather.weather.tests._Raises")
+
+    def _sensor(self, code, evaluators, **kwargs):
+        sensor_type = SensorType.objects.create(code=code, name=code, unit="")
+        sensor = Sensor.objects.create(station=self.station, type=sensor_type, **kwargs)
+        sensor.evaluators.set(evaluators)
+        return sensor
+
+    def test_all_good_is_stored_and_the_evaluation_is_marked_as_done(self):
+        sensor = self._sensor("a", [self.good_eva])
+
+        evaluate()
+
+        sensor.refresh_from_db()
+        self.assertTrue(sensor.good)
+        self.assertTrue(GoodWeather.objects.get().good)
+        self.assertIsNotNone(EvaluationStatus.last())
+
+    def test_a_failing_evaluator_makes_its_sensor_bad_and_the_others_are_still_evaluated(self):
+        broken = self._sensor("a", [self.bad_eva])
+        fine = self._sensor("b", [self.good_eva])
+
+        with self.assertLogs("pyobs_weather.weather.tasks", level="ERROR"):
+            evaluate()
+
+        broken.refresh_from_db()
+        fine.refresh_from_db()
+        self.assertIs(broken.good, False)
+        self.assertIsNotNone(broken.since)
+        self.assertIs(fine.good, True)
+        self.assertIs(GoodWeather.objects.get().good, False)
+        self.assertIsNotNone(EvaluationStatus.last())
+
+    def test_a_failing_evaluator_is_bad_without_waiting_for_the_delay(self):
+        sensor = self._sensor("a", [self.bad_eva], good=True, delay_bad=3600)
+
+        with self.assertLogs("pyobs_weather.weather.tasks", level="ERROR"):
+            evaluate()
+
+        sensor.refresh_from_db()
+        self.assertIs(sensor.good, False)

@@ -50,6 +50,9 @@ class Station(models.Model):
         return self.name
 
     def save(self, *args, **kwargs):
+        # name the station had in the database before this save, to find its periodic task afterwards
+        old_name = Station.objects.filter(id=self.id).values_list("name", flat=True).first() if self.id else None
+
         # actually save model
         models.Model.save(self, *args, **kwargs)
 
@@ -58,19 +61,9 @@ class Station(models.Model):
         obj = kls(**json.loads(self.kwargs), station=self)
         obj.create_sensors()
 
-        # if exists, delete old schedule
-        try:
-            # get current database object
-            old = Station.objects.get(id=self.id)
-
-            # find PeriodicTask and delete it
-            try:
-                PeriodicTask.objects.filter(name=old.name).delete()
-            except PeriodicTask.DoesNotExist:
-                pass
-
-        except Station.DoesNotExist:
-            pass
+        # if exists, delete old schedule (under the old name, which differs after a rename)
+        if old_name is not None:
+            PeriodicTask.objects.filter(name=old_name).delete()
 
         # update periodic task
         if self.crontab is not None or self.interval is not None:
@@ -148,6 +141,23 @@ class Value(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["sensor", "time"], name="unique_value_sensor_time"),
         ]
+
+
+class EvaluationStatus(models.Model):
+    """When the sensors were last evaluated (a single row), so the API can tell that nobody is evaluating anymore."""
+
+    id = models.AutoField(primary_key=True)
+    time = models.DateTimeField("Date and time the last evaluation finished")
+
+    @classmethod
+    def mark(cls, time):
+        """Store that an evaluation finished at the given time."""
+        cls.objects.update_or_create(id=1, defaults={"time": time})
+
+    @classmethod
+    def last(cls):
+        """Time of the last finished evaluation, or None if there never was one."""
+        return cls.objects.values_list("time", flat=True).first()
 
 
 class GoodWeather(models.Model):

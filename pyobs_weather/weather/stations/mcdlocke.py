@@ -4,7 +4,7 @@ import pytz
 from astropy.time import Time
 import requests
 
-from .station import WeatherStation
+from .station import WeatherStation, HTTP_TIMEOUT
 
 log = logging.getLogger(__name__)
 
@@ -48,7 +48,7 @@ class McDonaldLocke(WeatherStation):
         log.info('Updating McDonald Locke station %s...' % self._station.code)
 
         # do request
-        r = requests.get('http://weather.as.utexas.edu/latest_5min.dat')
+        r = requests.get('http://weather.as.utexas.edu/latest_5min.dat', timeout=HTTP_TIMEOUT)
 
         # check code
         if r.status_code != 200:

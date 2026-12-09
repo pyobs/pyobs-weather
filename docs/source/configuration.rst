@@ -25,6 +25,26 @@ Django
 ``STATIC_ROOT`` (default: ``/static/``)
     Directory for collected static files.
 
+``WEATHER_EVALUATION_MAX_AGE`` (default: ``60``)
+    Seconds the last finished evaluation of the sensors may be old before ``/api/current/`` reports
+    the weather as bad and ``stale`` (see :doc:`api`). The evaluation runs every 10 seconds.
+
+
+CORS
+****
+
+Web pages on other origins (for example the pyobs web client) can only read the API if it sends CORS
+headers. They are sent for ``/api/`` only, never allow cookies, and advertise only ``GET``,
+``HEAD`` and ``OPTIONS``. ``history/export/`` needs a login session, which such a page never has.
+
+``CORS_ALLOW_ALL_ORIGINS`` (default: ``1``)
+    Allow every origin (``Access-Control-Allow-Origin: *``). The API is public and read-only. Set
+    to ``0`` to allow only ``CORS_ALLOWED_ORIGINS``.
+
+``CORS_ALLOWED_ORIGINS`` (default: empty)
+    Comma-separated list of allowed origins, e.g. ``https://client.pyobs.org``. Only used when
+    ``CORS_ALLOW_ALL_ORIGINS=0``.
+
 
 Database
 ********
