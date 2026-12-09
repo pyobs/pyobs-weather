@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Entries for releases before this file existed were generated from commit subjects.
 
+## [2.2.6] - 2026-12-09
+
+- Fix McDonaldVt100 station: read wind direction from the right column, convert wind speed from mph to km/h correctly and fix the particle count conversion
+
 ## [2.2.3] - 2026-10-04
 
 - Add MIT LICENSE
