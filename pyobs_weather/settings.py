@@ -3,6 +3,7 @@ Django settings for pyobs_weather project.
 """
 
 import os
+import re
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -20,6 +21,7 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 # Application definition
 
 INSTALLED_APPS = [
+    "corsheaders",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -41,6 +43,8 @@ AUTHENTICATION_BACKENDS = [
 ]
 
 MIDDLEWARE = [
+    # first, so a preflight is answered before anything else can redirect or reject it
+    "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -131,6 +135,22 @@ STORAGES = {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
     },
 }
+
+
+# CORS (django-cors-headers)
+#
+# Lets a web page on another origin (e.g. the pyobs web client) read the API. Only the API is
+# affected, nothing else gets these headers. Everything under /api/ is read-only. Only
+# history/export/ needs a login, and that is the session cookie, which a page on another origin
+# never sends (CORS_ALLOW_CREDENTIALS stays off), so a foreign page can't act as a logged-in user.
+# CORS_ALLOW_ALL_ORIGINS=0 together with CORS_ALLOWED_ORIGINS (comma-separated, e.g.
+# https://client.pyobs.org) restricts it to those origins.
+
+CORS_ALLOW_ALL_ORIGINS = os.environ.get("CORS_ALLOW_ALL_ORIGINS", "1") == "1"
+CORS_ALLOWED_ORIGINS = [o.strip() for o in os.environ.get("CORS_ALLOWED_ORIGINS", "").split(",") if o.strip()]
+CORS_URLS_REGEX = r"^" + re.escape(ROOT_URL) + r"api/"
+CORS_ALLOW_CREDENTIALS = False
+CORS_ALLOW_METHODS = ["GET", "HEAD", "OPTIONS"]
 
 
 # Celery / RabbitMQ

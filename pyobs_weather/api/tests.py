@@ -1,8 +1,9 @@
 import json
 from unittest.mock import patch
 
+from django.conf import settings
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from pyobs_weather.weather.models import Sensor, SensorType, Station
@@ -186,3 +187,52 @@ class HistoryExportViewTests(TestCase):
         self.assertIsNone(start_seen.tzinfo)
         self.assertEqual(start_seen.hour, 22)
         self.assertEqual(start_seen.day, 31)
+
+
+class CorsTests(TestCase):
+    """The web client on another origin has to be able to read the API (and only the API)."""
+
+    ORIGIN = "https://client.pyobs.org"
+
+    def test_simple_get_from_another_origin_is_allowed(self):
+        response = self.client.get(reverse("config"), headers={"Origin": self.ORIGIN})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Access-Control-Allow-Origin"], "*")
+        self.assertNotIn("Access-Control-Allow-Credentials", response)
+
+    def test_preflight_is_answered_without_touching_the_view(self):
+        # /api/current/ would need a station in the database; a preflight must not get that far
+        response = self.client.options(
+            reverse("current"),
+            headers={"Origin": self.ORIGIN, "Access-Control-Request-Method": "GET"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Access-Control-Allow-Origin"], "*")
+        allowed = [m.strip() for m in response["Access-Control-Allow-Methods"].split(",")]
+        self.assertEqual(sorted(allowed), ["GET", "HEAD", "OPTIONS"])
+        self.assertNotIn("Access-Control-Allow-Credentials", response)
+
+    def test_only_the_api_gets_cors_headers(self):
+        response = self.client.get("/favicon.ico", headers={"Origin": self.ORIGIN})
+
+        self.assertNotIn("Access-Control-Allow-Origin", response)
+
+    def test_no_header_without_an_origin(self):
+        response = self.client.get(reverse("config"))
+
+        self.assertNotIn("Access-Control-Allow-Origin", response)
+
+    @override_settings(CORS_ALLOW_ALL_ORIGINS=False, CORS_ALLOWED_ORIGINS=["https://client.pyobs.org"])
+    def test_can_be_restricted_to_listed_origins(self):
+        allowed = self.client.get(reverse("config"), headers={"Origin": self.ORIGIN})
+        other = self.client.get(reverse("config"), headers={"Origin": "https://evil.example"})
+
+        self.assertEqual(allowed["Access-Control-Allow-Origin"], self.ORIGIN)
+        self.assertNotIn("Access-Control-Allow-Origin", other)
+
+    def test_url_regex_covers_the_api_under_the_root_url(self):
+        # ROOT_URL is the prefix the whole app is served under (settings.py), the API sits below it
+        self.assertRegex(settings.ROOT_URL + "api/current/", settings.CORS_URLS_REGEX)
+        self.assertNotRegex(settings.ROOT_URL + "admin/", settings.CORS_URLS_REGEX)

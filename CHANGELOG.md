@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Entries for releases before this file existed were generated from commit subjects.
 
+## [Unreleased]
+
+- Send CORS headers on `/api/` (django-cors-headers), so a web page on another origin, such as the pyobs web client, can read the weather API. All origins are allowed by default; `CORS_ALLOW_ALL_ORIGINS=0` with `CORS_ALLOWED_ORIGINS` restricts it. Cookies are never allowed cross-origin and only GET, HEAD and OPTIONS are advertised
+
 ## [2.2.7] - 2026-12-09
 
 - Add per-station `max_age` (seconds, default 300) for how old a reading may be to still count as current, so stations with slow update cycles like McDonaldVt100 no longer drop out between updates

@@ -20,6 +20,7 @@ dependencies = [
     "influxdb-client>=1.45.0,<2",
     "pyobs-auth>=2.1.0,<3",
     "whitenoise>=6.8",
+    "django-cors-headers>=4.4,<5",
 ]
 
 [project.urls]
