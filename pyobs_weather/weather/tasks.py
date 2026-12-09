@@ -1,10 +1,9 @@
 import importlib
 import json
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
-import pytz
 
 from pyobs_weather.celery import app
 from pyobs_weather.weather.models import GoodWeather
@@ -48,7 +47,7 @@ def evaluate():
     from pyobs_weather.weather.models import Station
 
     # get now
-    now = datetime.utcnow().astimezone(pytz.UTC)
+    now = datetime.now(timezone.utc)
 
     # let's see, whether we find any sensor that's not evaluated to good
     all_good = True
@@ -101,7 +100,7 @@ def evaluate():
             # did status still change?
             if is_good is not None and is_good != sensor.good:
                 # then store time
-                sensor.since = datetime.utcnow().astimezone(pytz.UTC)
+                sensor.since = datetime.now(timezone.utc)
 
             # store it
             sensor.good = is_good

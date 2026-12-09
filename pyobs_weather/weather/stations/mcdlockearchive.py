@@ -4,7 +4,7 @@ import pytz
 from astropy.time import Time
 import requests
 
-from .station import WeatherStation
+from .station import WeatherStation, HTTP_TIMEOUT
 from ..models import SensorType, Sensor
 
 log = logging.getLogger(__name__)
@@ -36,7 +36,9 @@ class McDonaldLockeArchive(WeatherStation):
         for field, typ in self.fields.items():
             if 'name' in typ and 'unit' in typ:
                 # get or create sensor type
-                sensor_type, _ = SensorType.objects.get_or_create(code=typ['code'], name=typ['name'], unit=typ['unit'])
+                sensor_type, _ = SensorType.objects.get_or_create(
+                    code=typ['code'], defaults={'name': typ['name'], 'unit': typ['unit']}
+                )
 
                 # get or create sensor
                 Sensor.objects.get_or_create(station=self._station, type=sensor_type)
@@ -62,7 +64,7 @@ class McDonaldLockeArchive(WeatherStation):
         }
 
         # do request
-        r = requests.post("http://weather.as.utexas.edu/cgi-bin/weather/weather-data.pl", data=payload)
+        r = requests.post("http://weather.as.utexas.edu/cgi-bin/weather/weather-data.pl", data=payload, timeout=HTTP_TIMEOUT)
 
         # check code
         if r.status_code != 200:

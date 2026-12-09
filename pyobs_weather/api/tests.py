@@ -10,14 +10,7 @@ from pyobs_weather.weather.models import Sensor, SensorType, Station
 
 
 class _TestStationHandler:
-    """Minimal station handler for tests.
-
-    Station.save() calls get_class(class_name)(station=...).create_sensors(), and every real
-    handler lives under pyobs_weather.weather.stations, whose __init__.py unconditionally
-    imports mcdtelnet -- which imports the stdlib telnetlib module, removed in Python 3.13. That's
-    a pre-existing bug unrelated to this endpoint, so this handler stays outside that package
-    entirely rather than depending on a fix for it.
-    """
+    """Minimal station handler for tests, so no real station class (hardware, network) is involved."""
 
     def __init__(self, station, **kwargs):
         self._station = station
@@ -236,3 +229,41 @@ class CorsTests(TestCase):
         # ROOT_URL is the prefix the whole app is served under (settings.py), the API sits below it
         self.assertRegex(settings.ROOT_URL + "api/current/", settings.CORS_URLS_REGEX)
         self.assertNotRegex(settings.ROOT_URL + "admin/", settings.CORS_URLS_REGEX)
+
+
+class NotFoundTests(TestCase):
+    """A missing station, sensor or type is a 404, not a server error."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.station = Station.objects.create(
+            code="teststation",
+            name="Test Station",
+            class_name="pyobs_weather.api.tests._TestStationHandler",
+            active=True,
+        )
+        cls.inactive = Station.objects.create(
+            code="inactive",
+            name="Inactive Station",
+            class_name="pyobs_weather.api.tests._TestStationHandler",
+            active=False,
+        )
+
+    def test_unknown_station(self):
+        self.assertEqual(self.client.get(reverse("station_detail", args=["nope"])).status_code, 404)
+
+    def test_inactive_station_is_not_exposed(self):
+        self.assertEqual(self.client.get(reverse("station_detail", args=["inactive"])).status_code, 404)
+        self.assertEqual(self.client.get(reverse("sensor_detail", args=["inactive", "temp"])).status_code, 404)
+
+    def test_unknown_sensor_of_a_known_station(self):
+        self.assertEqual(self.client.get(reverse("sensor_detail", args=["teststation", "nope"])).status_code, 404)
+
+    def test_unknown_station_for_a_sensor(self):
+        self.assertEqual(self.client.get(reverse("sensor_detail", args=["nope", "temp"])).status_code, 404)
+
+    def test_unknown_sensor_type_in_history(self):
+        self.assertEqual(self.client.get(reverse("history", args=["nope"])).status_code, 404)
+
+    def test_current_without_average_station(self):
+        self.assertEqual(self.client.get(reverse("current")).status_code, 404)

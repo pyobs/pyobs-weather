@@ -3,7 +3,7 @@ import pytz
 from astropy.time import Time
 import requests
 
-from .station import WeatherStation
+from .station import WeatherStation, HTTP_TIMEOUT
 
 log = logging.getLogger(__name__)
 
@@ -44,7 +44,7 @@ class LCO(WeatherStation):
         log.info("Updating LCO station %s..." % self._station.code)
 
         # do request
-        r = requests.get(self._url)
+        r = requests.get(self._url, timeout=HTTP_TIMEOUT)
 
         # check code
         if r.status_code != 200:

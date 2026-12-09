@@ -11,6 +11,17 @@ Entries for releases before this file existed were generated from commit subject
 
 - Send CORS headers on `/api/` (django-cors-headers), so a web page on another origin, such as the pyobs web client, can read the weather API. All origins are allowed by default; `CORS_ALLOW_ALL_ORIGINS=0` with `CORS_ALLOWED_ORIGINS` restricts it. Cookies are never allowed cross-origin and only GET, HEAD and OPTIONS are advertised
 
+- Answer 404 instead of 500 for a station, sensor or sensor type that doesn't exist, for `/api/current/` without an average station, and for inactive stations in `/api/stations/...`
+- Time out HTTP requests of the stations after 10 s so a station that hangs no longer blocks a Celery worker
+- Renaming a station now replaces its periodic task instead of leaving the old one running next to the new one
+- `mcdtelnet` imports `telnetlib` only when used, so the package imports on Python 3.13 (where `telnetlib` is gone)
+- Creating a station no longer fails when a sensor type with that code already exists with another name or unit
+- Use timezone-aware UTC times in `evaluate`, `Average` and the history API instead of naive `utcnow()`
+- Fewer database queries for `/api/current/`, `/api/sensors/` and `/api/history/<type>/`
+- Declare `pytz` and `python-dateutil` as dependencies, add the `mysql` extra (`mysqlclient`) for the MySQL station, bump the dev dependency `black` (21.x crashed with the current `click`)
+- `DEBUG` now defaults to `0` as documented (set `DEBUG=1` for local development)
+- Docs: `history/export/` needs a login, 404 behaviour
+
 ## [2.2.7] - 2026-12-09
 
 - Add per-station `max_age` (seconds, default 300) for how old a reading may be to still count as current, so stations with slow update cycles like McDonaldVt100 no longer drop out between updates

@@ -3,7 +3,7 @@ import pytz
 from astropy.time import Time
 import requests
 
-from .station import WeatherStation
+from .station import WeatherStation, HTTP_TIMEOUT
 
 log = logging.getLogger(__name__)
 
@@ -66,7 +66,7 @@ class Monet(WeatherStation):
         """Fetch and update latest values."""
 
         # do request
-        r = requests.get(self._url + '?type=current')
+        r = requests.get(self._url + '?type=current', timeout=HTTP_TIMEOUT)
 
         # check code
         if r.status_code != 200:
@@ -91,7 +91,7 @@ class Monet(WeatherStation):
         """Fetch and update average values."""
 
         # do request
-        r = requests.get(self._url + '?type=5min')
+        r = requests.get(self._url + '?type=5min', timeout=HTTP_TIMEOUT)
 
         # check code
         if r.status_code != 200:

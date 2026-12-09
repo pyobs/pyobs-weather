@@ -7,7 +7,7 @@ This project uses `uv <https://docs.astral.sh/uv/>`_ for dependency management::
     cd pyobs-weather
     uv sync --group dev
 
-Copy ``.env.example`` to ``.env``, set ``SQL_ENGINE=django.db.backends.sqlite3`` and
+Copy ``.env.example`` to ``.env``, set ``DEBUG=1``, ``SQL_ENGINE=django.db.backends.sqlite3`` and
 ``SQL_DATABASE=db.sqlite3`` for a local SQLite database, then load the environment and run
 migrations::
 

@@ -1,7 +1,6 @@
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import numpy as np
-import pytz
 
 from .station import WeatherStation
 from ..influx import write_sensor_value, read_sensor_value
@@ -38,7 +37,7 @@ class Average(WeatherStation):
         log.info("Updating average...")
 
         # get now
-        now = datetime.utcnow().astimezone(pytz.UTC)
+        now = datetime.now(timezone.utc)
 
         # loop all sensor types
         for sensor_type in SensorType.objects.all():

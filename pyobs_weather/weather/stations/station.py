@@ -4,6 +4,9 @@ from typing import List, Tuple
 from pyobs_weather.weather.models import Station, SensorType, Sensor
 from pyobs_weather.weather.influx import write_sensor_values, write_sensor_value
 
+# seconds an HTTP request of a station may take; a station that hangs must not block a Celery worker
+HTTP_TIMEOUT = 10
+
 SENSOR_TYPES = dict(
     temp=dict(code="temp", name="Temperature", unit="°C"),
     humid=dict(code="humid", name="Relative humidity", unit="%"),
@@ -76,4 +79,4 @@ class WeatherStation:
         write_sensor_values(time=time, station=self._station, values=values)
 
 
-__all__ = ["WeatherStation"]
+__all__ = ["WeatherStation", "HTTP_TIMEOUT"]

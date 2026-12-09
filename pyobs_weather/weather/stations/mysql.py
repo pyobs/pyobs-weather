@@ -77,7 +77,7 @@ class MySQL(WeatherStation):
             if "name" in typ and "unit" in typ:
                 # get or create sensor type
                 sensor_type, _ = SensorType.objects.get_or_create(
-                    code=typ["code"], name=typ["name"], unit=typ["unit"]
+                    code=typ["code"], defaults={"name": typ["name"], "unit": typ["unit"]}
                 )
             else:
                 sensor_type = self._add_sensor(typ["code"])

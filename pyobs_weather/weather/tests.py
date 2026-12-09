@@ -1,16 +1,11 @@
-import sys
-from types import ModuleType, SimpleNamespace
+from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
-# stations/__init__.py imports mcdtelnet, which needs telnetlib (removed in Python 3.13)
-try:
-    import telnetlib  # noqa: F401
-except ModuleNotFoundError:
-    stub = ModuleType("telnetlib")
-    stub.Telnet = None
-    sys.modules["telnetlib"] = stub
+from django.test import TestCase as DjangoTestCase
+from django_celery_beat.models import IntervalSchedule, PeriodicTask
 
+from pyobs_weather.weather.models import Station
 from pyobs_weather.weather.stations import McDonaldVt100
 from pyobs_weather.weather.stations.station import WeatherStation
 
@@ -67,3 +62,63 @@ class ReadSensorValueWindowTest(TestCase):
         with patch.object(influx, "get_client", return_value=Client()):
             self.assertIsNone(influx.read_sensor_value(sensor))
         self.assertIn("range(start: -420s)", queries[0])
+
+
+class StationHttpTimeoutTest(TestCase):
+    def test_json_station_does_not_wait_forever(self):
+        from pyobs_weather.weather.stations import JSON
+        from pyobs_weather.weather.stations.station import HTTP_TIMEOUT
+
+        station = JSON(url="http://example.invalid/w.json", fields={}, station=SimpleNamespace(code="x"))
+        with patch("pyobs_weather.weather.stations.json.requests.get") as get:
+            get.return_value = SimpleNamespace(status_code=500)
+            station.update()
+
+        self.assertEqual(get.call_args.kwargs["timeout"], HTTP_TIMEOUT)
+
+
+class StationsPackageTest(TestCase):
+    def test_package_imports_without_telnetlib(self):
+        # telnetlib is gone in Python 3.13, mcdtelnet must only need it once a station uses it
+        import importlib
+        import sys
+
+        with patch.dict(sys.modules, {"telnetlib": None}):
+            sys.modules.pop("pyobs_weather.weather.stations.mcdtelnet", None)
+            module = importlib.import_module("pyobs_weather.weather.stations.mcdtelnet")
+            self.assertTrue(hasattr(module, "McDonaldTelnet"))
+
+
+class StationScheduleTest(DjangoTestCase):
+    def setUp(self):
+        self.interval = IntervalSchedule.objects.create(every=10, period=IntervalSchedule.SECONDS)
+
+    def _names(self):
+        return sorted(PeriodicTask.objects.filter(task__endswith="update_stations").values_list("name", flat=True))
+
+    def test_renaming_a_station_replaces_its_periodic_task(self):
+        station = Station.objects.create(
+            code="a", name="Old", class_name="pyobs_weather.weather.tests._NoSensors", interval=self.interval
+        )
+        self.assertEqual(self._names(), ["Old"])
+
+        station.name = "New"
+        station.save()
+
+        self.assertEqual(self._names(), ["New"])
+
+    def test_saving_again_keeps_exactly_one_periodic_task(self):
+        station = Station.objects.create(
+            code="a", name="Same", class_name="pyobs_weather.weather.tests._NoSensors", interval=self.interval
+        )
+        station.save()
+
+        self.assertEqual(self._names(), ["Same"])
+
+
+class _NoSensors:
+    def __init__(self, station, **kwargs):
+        pass
+
+    def create_sensors(self):
+        pass

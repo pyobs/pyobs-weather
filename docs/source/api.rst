@@ -1,10 +1,10 @@
 REST API Reference
 ###################
 
-Mounted under ``/api/``, all endpoints return JSON. Every endpoint below is readable without
-logging in; none of them currently require authentication (Keycloak login, see
-:doc:`configuration`, only gates access to the login flow itself — nothing yet checks
-``request.user`` on these views).
+Mounted under ``/api/``, all endpoints return JSON, except the CSV export. Every endpoint below is
+readable without logging in, with one exception: ``GET /api/history/export/<station>/`` needs a
+login session (``401`` without one). A station, sensor or sensor type that doesn't exist (or a
+station that is not active) is answered with ``404``.
 
 Config
 ******

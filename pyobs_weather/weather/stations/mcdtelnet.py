@@ -1,5 +1,4 @@
 import logging
-from telnetlib import Telnet
 from datetime import datetime
 
 from .station import WeatherStation
@@ -43,6 +42,9 @@ class McDonaldTelnet(WeatherStation):
 
         This method connects to the Mt. Locke weather server via telnet and extracts the latest values."""
         log.info('Updating McDonald Locke telnet%s...' % self._station.code)
+
+        # telnetlib is gone in Python 3.13, so it is only needed (and imported) when this station is used
+        from telnetlib import Telnet
 
         # read data
         with Telnet(self._host, self._port) as tn:
