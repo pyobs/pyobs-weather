@@ -126,13 +126,13 @@ class McDonaldVt100(WeatherStation):
         dew_pt = (dew_pt - 32) / 1.8
         warning |= warn
 
-        # wind speed, convert from mph to kmh
+        # wind speed, convert from mph to kmh (s[6] is the gust)
         wind_speed, warn = parse_val(s[5])
-        wind_speed /= 1.609344
+        wind_speed *= 1.609344
         warning |= warn
 
         # wind dir
-        wind_dir, warn = parse_val(s[6])
+        wind_dir, warn = parse_val(s[7])
         warning |= warn
 
         # pressure, convert from inHg to hPa
@@ -142,7 +142,7 @@ class McDonaldVt100(WeatherStation):
 
         # particle count, convert from kilo particles per ft³ to particles per m³
         particles, warn = parse_val(s[9])
-        particles *= 3.2808 * 3 * 1000
+        particles *= 1000 * 3.2808 ** 3
         warning |= warn
 
         # rain
