@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Entries for releases before this file existed were generated from commit subjects.
 
+## [2.2.7] - 2026-12-09
+
+- Add per-station `max_age` (seconds, default 300) for how old a reading may be to still count as current, so stations with slow update cycles like McDonaldVt100 no longer drop out between updates
+
 ## [2.2.6] - 2026-12-09
 
 - Fix McDonaldVt100 station: read wind direction from the right column, convert wind speed from mph to km/h correctly and fix the particle count conversion
