@@ -117,6 +117,39 @@ class StationScheduleTest(DjangoTestCase):
         self.assertEqual(self._names(), ["Same"])
 
 
+class ReadOnlySensorsTest(DjangoTestCase):
+    def _codes(self, station):
+        return sorted(station.sensor_set.values_list("type__code", flat=True))
+
+    def test_without_sensors_kwarg_the_old_default_sensors_are_created(self):
+        station = Station.objects.create(
+            code="thiesws", name="Thies", class_name="pyobs_weather.weather.stations.readonly.ReadOnly"
+        )
+        self.assertEqual(self._codes(station), ["humid", "press", "rain", "temp", "winddir", "windspeed"])
+
+    def test_sensors_kwarg_creates_exactly_these_sensors(self):
+        station = Station.objects.create(
+            code="boltwood",
+            name="Boltwood",
+            class_name="pyobs_weather.weather.stations.readonly.ReadOnly",
+            kwargs='{"sensors": ["temp", "skytemp"]}',
+        )
+        self.assertEqual(self._codes(station), ["skytemp", "temp"])
+
+        # saving again (e.g. in the admin) must not add the default sensors
+        station.save()
+        self.assertEqual(self._codes(station), ["skytemp", "temp"])
+
+    def test_unknown_sensor_code_raises(self):
+        with self.assertRaises(ValueError):
+            Station.objects.create(
+                code="x",
+                name="X",
+                class_name="pyobs_weather.weather.stations.readonly.ReadOnly",
+                kwargs='{"sensors": ["nosuchsensor"]}',
+            )
+
+
 class _NoSensors:
     def __init__(self, station, **kwargs):
         pass

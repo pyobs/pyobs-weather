@@ -11,3 +11,4 @@ List of weather station classes
    monet
    mysql
    observer
+   readonly

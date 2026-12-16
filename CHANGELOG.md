@@ -9,6 +9,8 @@ Entries for releases before this file existed were generated from commit subject
 
 ## [Unreleased]
 
+- `ReadOnly` station takes an optional `sensors` kwarg with the codes of the sensors to create, e.g. `{"sensors": ["temp", "skytemp"]}` for a cloud sensor. Without it, the station creates the same sensors as before (temp, humid, winddir, windspeed, press, rain)
+
 ## [2.3.0] - 2026-12-09
 
 - Send CORS headers on `/api/` (django-cors-headers), so a web page on another origin, such as the pyobs web client, can read the weather API. All origins are allowed by default; `CORS_ALLOW_ALL_ORIGINS=0` with `CORS_ALLOWED_ORIGINS` restricts it. Cookies are never allowed cross-origin and only GET, HEAD and OPTIONS are advertised
