@@ -9,6 +9,8 @@ Entries for releases before this file existed were generated from commit subject
 
 ## [Unreleased]
 
+- New built-in sensor type `seeing` (Seeing, arcsec), so stations can report seeing values
+
 ## [2.4.0] - 2026-12-16
 
 - `ReadOnly` station takes an optional `sensors` kwarg with the codes of the sensors to create, e.g. `{"sensors": ["temp", "skytemp"]}` for a cloud sensor. Without it, the station creates the same sensors as before (temp, humid, winddir, windspeed, press, rain)
