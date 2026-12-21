@@ -19,6 +19,7 @@ SENSOR_TYPES = dict(
     skytemp=dict(code="skytemp", name="Rel sky temperature", unit="°C"),
     skymag=dict(code="skymag", name="Sky brightness", unit="mag/arcsec2"),
     sunalt=dict(code="sunalt", name="Solar altitude", unit="°", average=False),
+    seeing=dict(code="seeing", name="Seeing", unit="arcsec"),
 )
 
 
