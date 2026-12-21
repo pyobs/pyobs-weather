@@ -9,6 +9,8 @@ Entries for releases before this file existed were generated from commit subject
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-21
+
 - New built-in sensor type `seeing` (Seeing, arcsec), so stations can report seeing values
 
 ## [2.4.0] - 2026-12-16
