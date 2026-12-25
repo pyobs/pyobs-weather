@@ -5,6 +5,7 @@ from unittest.mock import patch
 from django.test import TestCase as DjangoTestCase
 from django_celery_beat.models import IntervalSchedule, PeriodicTask
 
+from pyobs_weather.weather.evaluators import Switch
 from pyobs_weather.weather.models import Evaluator, EvaluationStatus, GoodWeather, Sensor, SensorType, Station
 from pyobs_weather.weather.stations import McDonaldVt100
 from pyobs_weather.weather.stations.station import WeatherStation
@@ -37,6 +38,30 @@ class McDonaldVt100Test(TestCase):
         self.assertAlmostEqual(values["winddir"], 282.0)
         self.assertAlmostEqual(values["particles"], 3000 * 3.2808**3)
         self.assertEqual(values["rain"], 0.0)
+
+
+class SwitchAreasTest(TestCase):
+    def _check(self, switch, value, good):
+        with patch("pyobs_weather.weather.evaluators.switch.read_sensor_value", return_value={"value": value}):
+            self.assertIs(switch(None), good)
+
+        # a value is bad, if and only if it is in the danger area
+        (area,) = switch.areas()
+        self.assertEqual(area["type"], "danger")
+        in_area = area.get("min", float("-inf")) <= value <= area.get("max", float("inf"))
+        self.assertIs(in_area, not good)
+
+    def test_night_telescope_is_bad_when_sun_is_up(self):
+        switch = Switch(threshold=0)
+        self.assertEqual(switch.areas(), [{"type": "danger", "min": 0}])
+        self._check(switch, -30, good=True)
+        self._check(switch, 30, good=False)
+
+    def test_solar_telescope_is_good_when_sun_is_up(self):
+        switch = Switch(threshold=15, invert=True)
+        self.assertEqual(switch.areas(), [{"type": "danger", "max": 15}])
+        self._check(switch, 30, good=True)
+        self._check(switch, 10, good=False)
 
 
 class ReadSensorValueWindowTest(TestCase):
