@@ -9,6 +9,8 @@ Entries for releases before this file existed were generated from commit subject
 
 ## [Unreleased]
 
+## [2.5.1] - 2026-12-25
+
 - Fixed the bad range reported by the `Switch` evaluator (limits in the sensors table, red areas in the plots), which was the wrong way round. The good/bad decision itself was always right
 
 ## [2.5.0] - 2026-12-21
