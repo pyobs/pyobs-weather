@@ -5,7 +5,7 @@ An evaluator is attached to a sensor in the admin panel and decides every 10 sec
 sensor's last value counts as "good". A sensor is bad if any of its evaluators says so.
 
 **Missing data.** If a sensor has no value (the station stopped delivering, or the reading is older
-than the station's ``max_age``), :doc:`boolean`, :doc:`schmitt` and :doc:`switch` all answer
+than the station's ``max_age``), :doc:`boolean`, :doc:`schmitt`, :doc:`sun` and :doc:`switch` all answer
 "good". Only :doc:`valid` answers "bad". So attach a ``Valid`` evaluator to every sensor of a real
 station that the weather decision depends on, otherwise a dead weather station keeps the weather
 "good".
@@ -26,5 +26,6 @@ bad immediately, without its ``delay_bad``/``delay_good``.
 
    boolean
    schmitt
+   sun
    switch
    valid

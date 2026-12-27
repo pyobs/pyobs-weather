@@ -9,6 +9,8 @@ Entries for releases before this file existed were generated from commit subject
 
 ## [Unreleased]
 
+- New evaluator `SunAltitude` for the solar altitude, with separate thresholds for a setting and a rising sun, e.g. `{"setting": 0, "rising": -4}` to open at sunset, but close before sunrise. The `night` evaluator is unchanged, so nothing changes until the new one is configured
+
 ## [2.5.1] - 2026-12-25
 
 - Fixed the bad range reported by the `Switch` evaluator (limits in the sensors table, red areas in the plots), which was the wrong way round. The good/bad decision itself was always right
