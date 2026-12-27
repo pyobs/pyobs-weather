@@ -1,11 +1,12 @@
+from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
-from django.test import TestCase as DjangoTestCase
+from django.test import TestCase as DjangoTestCase, override_settings
 from django_celery_beat.models import IntervalSchedule, PeriodicTask
 
-from pyobs_weather.weather.evaluators import Switch
+from pyobs_weather.weather.evaluators import SunAltitude, Switch
 from pyobs_weather.weather.models import Evaluator, EvaluationStatus, GoodWeather, Sensor, SensorType, Station
 from pyobs_weather.weather.stations import McDonaldVt100
 from pyobs_weather.weather.stations.station import WeatherStation
@@ -62,6 +63,54 @@ class SwitchAreasTest(TestCase):
         self.assertEqual(switch.areas(), [{"type": "danger", "max": 15}])
         self._check(switch, 30, good=True)
         self._check(switch, 10, good=False)
+
+
+MCDONALD = {"longitude": -104.0217, "latitude": 30.6717, "elevation": 2075.0}
+
+
+@override_settings(OBSERVER_LOCATION=MCDONALD)
+class SunAltitudeTest(DjangoTestCase):
+    """Times and altitudes are from the night 2026-12-26 at McDonald."""
+
+    def _evaluate(self, evaluator, altitude, *time):
+        value = {"value": altitude, "time": datetime(2026, 12, *time, tzinfo=timezone.utc)}
+        with patch("pyobs_weather.weather.evaluators.sun.read_sensor_value", return_value=value):
+            return evaluator(None)
+
+    def test_evening_uses_the_setting_threshold(self):
+        sun = SunAltitude(setting=0, rising=-4)
+        self.assertIs(self._evaluate(sun, 0.1, 26, 23, 57), False)
+        self.assertIs(self._evaluate(sun, -0.1, 26, 23, 58), True)
+        self.assertIs(self._evaluate(sun, -3.0, 27, 0, 13), True)  # after midnight UTC
+
+    def test_morning_uses_the_rising_threshold(self):
+        sun = SunAltitude(setting=0, rising=-4)
+        self.assertIs(self._evaluate(sun, -5.0, 27, 13, 30), True)
+        self.assertIs(self._evaluate(sun, -3.9, 27, 13, 37), False)
+        self.assertIs(self._evaluate(sun, 0.1, 27, 13, 57), False)
+
+    def test_noon_and_midnight(self):
+        sun = SunAltitude(setting=0, rising=-4)
+        for time in ((26, 18, 30), (26, 19, 30)):
+            self.assertIs(self._evaluate(sun, 36.0, *time), False)
+        for time in ((27, 6, 30), (27, 7, 30)):
+            self.assertIs(self._evaluate(sun, -82.0, *time), True)
+
+    def test_east_of_greenwich(self):
+        sun = SunAltitude(setting=0, rising=-4)
+        with override_settings(OBSERVER_LOCATION={**MCDONALD, "longitude": 149.0}):
+            self.assertIs(self._evaluate(sun, -2.0, 26, 9, 30), True)  # evening
+            self.assertIs(self._evaluate(sun, -2.0, 26, 18, 45), False)  # morning
+
+    def test_missing_value_is_good(self):
+        for value in (None, {"value": None, "time": None}):
+            with patch("pyobs_weather.weather.evaluators.sun.read_sensor_value", return_value=value):
+                self.assertIs(SunAltitude()(None), True)
+
+    def test_areas(self):
+        danger = {"type": "danger", "min": 0}
+        self.assertEqual(SunAltitude(setting=0, rising=-4).areas(), [danger, {"type": "warning", "min": -4, "max": 0}])
+        self.assertEqual(SunAltitude(setting=0, rising=0).areas(), [danger])
 
 
 class ReadSensorValueWindowTest(TestCase):
