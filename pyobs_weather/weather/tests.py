@@ -287,3 +287,48 @@ class EvaluateTest(DjangoTestCase):
 
         sensor.refresh_from_db()
         self.assertIs(sensor.good, False)
+
+
+class EvaluateAverageTest(DjangoTestCase):
+    """Two stations measuring rain, with Valid only on the average station."""
+
+    def setUp(self):
+        self.rain = SensorType.objects.create(code="rain", name="Raining", unit="")
+        rain = Evaluator.objects.create(
+            name="rain", class_name="pyobs_weather.weather.evaluators.Boolean", kwargs='{"invert": true}'
+        )
+        valid = Evaluator.objects.create(name="valid", class_name="pyobs_weather.weather.evaluators.Valid")
+        for code, evaluators in (("ours", [rain]), ("mcd", [rain]), ("average", [rain, valid])):
+            station = Station.objects.create(
+                code=code, name=code, class_name="pyobs_weather.weather.tests._NoSensors"
+            )
+            Sensor.objects.create(station=station, type=self.rain).evaluators.set(evaluators)
+
+    def _evaluate(self, **values):
+        def read(sensor):
+            value = values.get(sensor.station.code)
+            return None if value is None else {"value": value, "time": datetime.now(timezone.utc)}
+
+        with patch("pyobs_weather.weather.evaluators.boolean.read_sensor_value", read), patch(
+            "pyobs_weather.weather.evaluators.valid.read_sensor_value", read
+        ):
+            evaluate()
+        return GoodWeather.objects.order_by("-id").first().good
+
+    def test_one_missing_station_is_good(self):
+        self.assertIs(self._evaluate(ours=0.0, average=0.0), True)
+
+    def test_no_data_at_all_is_bad(self):
+        self.assertIs(self._evaluate(), False)
+        self.assertIs(Sensor.objects.get(station__code="average").good, False)
+
+    def test_rain_at_one_station_is_bad(self):
+        self.assertIs(self._evaluate(ours=0.0, mcd=1.0, average=0.5), False)
+
+    def test_inactive_station_is_ignored(self):
+        Station.objects.filter(code="mcd").update(active=False)
+        self.assertIs(self._evaluate(ours=0.0, mcd=1.0, average=0.0), True)
+
+    def test_inactive_sensor_is_ignored(self):
+        Sensor.objects.filter(station__code="mcd").update(active=False)
+        self.assertIs(self._evaluate(ours=0.0, mcd=1.0, average=0.0), True)
