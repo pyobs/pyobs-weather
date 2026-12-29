@@ -9,6 +9,13 @@ Entries for releases before this file existed were generated from commit subject
 
 ## [Unreleased]
 
+## [2.6.1] - 2026-12-29
+
+- `evaluate()` evaluates the station with the code `average` again, so a `Valid` evaluator on its sensors makes the weather bad only if no station delivers a value. That was lost when the `current` station was removed in favour of `average`. Evaluators already attached to `average` now take part in the good/bad decision
+- `evaluate()` ignores inactive stations and sensors, as `/api/current/` already did
+
+## [2.6.0] - 2026-12-27
+
 - New evaluator `SunAltitude` for the solar altitude, with separate thresholds for a setting and a rising sun, e.g. `{"setting": 0, "rising": -4}` to open at sunset, but close before sunrise. The `night` evaluator is unchanged, so nothing changes until the new one is configured
 
 ## [2.5.1] - 2026-12-25

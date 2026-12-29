@@ -17,11 +17,10 @@ XMPP fleet), made up of four pieces:
 
 A **station** (:doc:`stations/index`) is a pluggable Python class polling one real or synthetic
 data source; adding one in the admin panel just needs a station code, a class, and a
-polling schedule. Every station's readings feed into two built-in synthetic stations:
-"Average" (5-minute averages across all stations) and "Current" (latest averaged values — what
-``/api/current/`` serves). An **evaluator** (:doc:`evaluators/index`) attaches to a sensor and
-decides whether its current value counts as "good"; a sensor with no evaluator is neutral (not
-counted against "good" at all).
+polling schedule. Every station's readings feed into the built-in synthetic station "Average"
+(latest values averaged across all stations — what ``/api/current/`` serves). An **evaluator**
+(:doc:`evaluators/index`) attaches to a sensor and decides whether its current value counts as
+"good"; a sensor with no evaluator is neutral (not counted against "good" at all).
 
 The **frontend** is a Vue SPA (``frontend-vue/``), served as static files by Django (via
 Whitenoise) in production, that reads everything through the REST API in :doc:`api` — there's no
