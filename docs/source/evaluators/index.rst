@@ -6,16 +6,16 @@ sensor's last value counts as "good". A sensor is bad if any of its evaluators s
 
 **Missing data.** If a sensor has no value (the station stopped delivering, or the reading is older
 than the station's ``max_age``), :doc:`boolean`, :doc:`schmitt`, :doc:`sun` and :doc:`switch` all answer
-"good". Only :doc:`valid` answers "bad". So attach a ``Valid`` evaluator to every sensor of a real
-station that the weather decision depends on, otherwise a dead weather station keeps the weather
-"good".
+"good". Only :doc:`valid` answers "bad". So every sensor type that the weather decision depends on
+needs a ``Valid`` evaluator somewhere, otherwise a dead weather station keeps the weather "good".
 
-**The station with the code** ``average`` **is not evaluated.** Evaluators attached to the sensors of
-that station never run for the good/bad decision. They only define the coloured areas in the plots
-(their ``areas()``). To protect against missing data, put the ``Valid`` evaluator on the sensors of
-the stations that deliver the data, not on the average station. This is a fixed station code: an
-average station with another code (for example ``iag50cm_avg``) is evaluated like any other station,
-so its evaluators do decide whether the weather is good.
+**Where to put** ``Valid``. Usually on the sensors of the average station: they have a value as long as
+at least one station delivers one, so a single dead station does not make the weather bad. Only
+sensors with "Whether to use this in average" set count for that. On the sensor of a real station,
+``Valid`` makes the weather bad as soon as that one station stops delivering, whatever the others say.
+
+**All stations count.** A bad value at any active station makes the weather bad, even if the average is
+still good. Inactive stations and sensors are not evaluated.
 
 **Errors.** If an evaluator fails (for example InfluxDB cannot be reached, or its arguments are
 wrong), the error is logged, the other evaluators and sensors are still evaluated, and that sensor is

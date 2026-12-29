@@ -15,11 +15,9 @@ class Average(WeatherStation):
 
     This station gets configured by the *initweather* script and is running in an interval every 10 seconds.
 
-    If the code of this station is ``average``, its sensors are not evaluated for good/bad weather, so evaluators
-    attached to them only define the coloured areas in the plots. Put
-    :ref:`Valid <pyobs_weather.weather.evaluators.Valid>` evaluators on the sensors of the stations that deliver
-    the data instead, so that missing data counts as bad. With any other code the station is evaluated like every
-    other station.
+    Its sensors are evaluated for good/bad weather like those of every other station. All sensors of this station that
+    are vital for operation should have :ref:`Valid <pyobs_weather.weather.evaluators.Valid>` evaluators attached to
+    them, so that the weather is bad, if no station delivers a value anymore.
     """
 
     def create_sensors(self):

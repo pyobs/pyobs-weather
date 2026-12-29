@@ -52,10 +52,10 @@ def evaluate():
     # let's see, whether we find any sensor that's not evaluated to good
     all_good = True
 
-    # loop all stations (except for average, which we don't evaluate)
-    for station in Station.objects.exclude(code='average').all():
-        # loop all sensors at station
-        for sensor in station.sensor_set.all():
+    # loop all active stations, including the average station
+    for station in Station.objects.filter(active=True):
+        # loop all active sensors at station
+        for sensor in station.sensor_set.filter(active=True):
             # init good
             is_good = True
 
