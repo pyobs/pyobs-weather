@@ -35,12 +35,13 @@ INSTALLED_APPS = [
     "pyobs_weather.authentication",
 ]
 
-# The redirect-based OIDC flow doesn't fit AUTHENTICATION_BACKENDS' synchronous
-# credential-check shape - it's handled by pyobs_auth.views instead. ModelBackend (local Django
-# username/password, e.g. createsuperuser) stays the sole entry.
+# Local passwords are accepted only where Keycloak is not configured, see PASSWORD_LOGIN in PYOBS_AUTH.
+# `manage.py emergency_link` prints a one-time login link for when Keycloak is down.
 AUTHENTICATION_BACKENDS = [
-    "django.contrib.auth.backends.ModelBackend",
+    "pyobs_auth.backends.PasswordBackend",
+    "pyobs_auth.backends.KeycloakBackend",
 ]
+PYOBS_AUTH_LOGIN_BACKEND = "pyobs_auth.backends.KeycloakBackend"
 
 MIDDLEWARE = [
     # first, so a preflight is answered before anything else can redirect or reject it
@@ -220,6 +221,8 @@ PYOBS_AUTH = {
     # login enabled. Per-installation, not fleet-wide (see the individual site's own
     # keycloak-service-topology.md design doc): override via KEYCLOAK_REQUIRED_GROUP.
     "REQUIRED_GROUPS": [g for g in [os.environ.get("KEYCLOAK_REQUIRED_GROUP", "/pyobs-weather")] if g],
+    # Local passwords: empty = only without Keycloak, or 1/0 to decide it here
+    "PASSWORD_LOGIN": os.environ.get("PASSWORD_LOGIN", ""),
 }
 
 
