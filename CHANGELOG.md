@@ -9,6 +9,11 @@ Entries for releases before this file existed were generated from commit subject
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-31
+
+- Where Keycloak is configured, local passwords are refused at `/admin/login/`. If Keycloak is down, `manage.py emergency_link` prints a one-time login link. `PASSWORD_LOGIN=1` keeps the passwords. Everyone has to log in once more after the update. Needs pyobs-auth 2.4.0.
+- The Keycloak client role `django-admin` opens `/admin/`. Users who log in through Keycloak without it lose staff and superuser rights, also if they were given locally, so assign the role before updating.
+
 ## [2.6.1] - 2026-12-29
 
 - `evaluate()` evaluates the station with the code `average` again, so a `Valid` evaluator on its sensors makes the weather bad only if no station delivers a value. That was lost when the `current` station was removed in favour of `average`. Evaluators already attached to `average` now take part in the good/bad decision

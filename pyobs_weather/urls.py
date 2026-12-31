@@ -17,6 +17,7 @@ from django.conf import settings
 from django.contrib import admin
 from django.urls import path, include
 from django.views.generic.base import RedirectView
+from pyobs_auth.views import admin_login
 
 # get root url
 root_url = settings.ROOT_URL
@@ -33,6 +34,7 @@ urlpatterns = [
     ),
     path(root_url + 'accounts/keycloak/', include('pyobs_auth.urls')),
     path(root_url, include('pyobs_weather.frontend.urls')),
+    path(root_url + 'admin/login/', admin_login),
     path(root_url + 'admin/', admin.site.urls),
     path(root_url + 'api/', include('pyobs_weather.api.urls')),
 ]

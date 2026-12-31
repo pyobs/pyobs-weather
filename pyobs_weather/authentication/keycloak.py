@@ -7,9 +7,9 @@ still links up on its first Keycloak login instead of getting a second, disconne
 Keycloak's `sub` claim is the join key (see pyobs-core's shared-auth design doc), stored on
 KeycloakIdentity. Newly-minted accounts are active by default: authorization is the
 PYOBS_AUTH['REQUIRED_GROUPS'] claims gate (Keycloak group membership), not local activation -
-see pyobs-core's specs/design/shared-authz-keycloak.md. is_staff/is_superuser are untouched by
-this resolver either way - weather doesn't sync a privilege role from Keycloak, so those stay
-local-only (createsuperuser / Django admin).
+see pyobs-core's specs/design/shared-authz-keycloak.md. is_staff/is_superuser follow the
+Keycloak client role `django-admin` (see pyobs_auth.roles), which opens /admin/. Local accounts
+without a Keycloak login keep their flags.
 """
 
 from __future__ import annotations
@@ -17,11 +17,18 @@ from __future__ import annotations
 from typing import Any
 
 from django.contrib.auth.models import User
+from pyobs_auth.roles import sync_django_admin
 
 from pyobs_weather.authentication.models import KeycloakIdentity
 
 
 def resolve_user(claims: dict[str, Any]) -> User | None:
+    user = _find_or_create_user(claims)
+    sync_django_admin(user, claims)
+    return user
+
+
+def _find_or_create_user(claims: dict[str, Any]) -> User:
     sub = claims["sub"]
 
     try:
