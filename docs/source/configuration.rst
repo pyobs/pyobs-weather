@@ -136,3 +136,12 @@ existed.
     group name so logging in here doesn't also authorize every other site's instance. Set to an
     empty string to disable the authorization gate (every authenticated Keycloak user would then
     be authorized).
+
+``PASSWORD_LOGIN`` (default: empty)
+    Whether local passwords are accepted. Empty: only while Keycloak is not configured. ``1`` or
+    ``0`` decides it either way. If Keycloak is down, ``manage.py emergency_link --username <name>``
+    on the server prints a login link that works once.
+
+With Keycloak configured, ``/admin/`` is open to users with the client role ``django-admin`` of this
+installation's Keycloak client. Without the role a user loses access at the next login, also if it was
+given locally.
